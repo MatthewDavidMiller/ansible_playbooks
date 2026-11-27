@@ -606,6 +606,26 @@ class PlaybookRunnerTests(unittest.TestCase):
                 with self.subTest(task=task["name"]):
                     self.assertIs(task.get("no_log"), True)
 
+    def test_runner_uses_only_the_dns_server_it_can_reach(self):
+        # firewalld answers DNS only on the egress network, and Podman lists
+        # the internal network's server too, first on some starts.
+        self.assertIn("(index .Subnets 0).Gateway", self.script, "the gateway is read at each start")
+        self.assertIn("{{ playbook_runner_egress_network }}", self.script)
+        self.assertIn("{{ playbook_runner_config_path }}/resolv.conf:/etc/resolv.conf:Z,ro", self.script)
+        run = self.script.split("exec /usr/bin/podman run")[1]
+        self.assertIn('"${resolv_mount[@]}"', run, "an unreadable gateway must not stop the runner")
+        defaults = role_defaults("playbook_runner")
+        self.assertFalse(
+            defaults["playbook_runner_config_path"].startswith(defaults["playbook_runner_path"]),
+            "the runner's data directory holds only its own sealed data",
+        )
+        made = [
+            t for t in self.tasks
+            if t.get("ansible.builtin.file", {}).get("path") == "{{ playbook_runner_config_path }}"
+        ]
+        self.assertEqual(len(made), 1)
+        self.assertEqual(made[0]["ansible.builtin.file"]["owner"], "root")
+
     def test_master_key_is_a_podman_secret_never_an_env_var(self):
         self.assertIn("--secret playbook_runner_master_key,target=/run/secrets/", self.script)
         self.assertIn("mode=0400", self.script)

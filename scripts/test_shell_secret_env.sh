@@ -85,6 +85,7 @@ vaultwarden_path: '/srv/vaultwarden'
 vaultwarden_image: 'docker.io/vaultwarden/server@sha256:7777777777777777777777777777777777777777777777777777777777777777'
 vaultwarden_backup_location: 'vaultwarden_backup'
 playbook_runner_path: '/srv/playbook-runner'
+playbook_runner_config_path: '/srv/playbook-runner-config'
 playbook_runner_image: 'ghcr.io/matthewdavidmiller/playbook-runner@sha256:9999999999999999999999999999999999999999999999999999999999999999'
 playbook_runner_admin_password: 'run;admin "quoted" \\ slash & dollars \$HOME'
 playbook_runner_timezone: 'America/New_York'
@@ -374,6 +375,8 @@ assert_contains "$render_dir/dashboard.yml" "dashboard-basic-auth@file" "dashboa
 
 assert_contains "$render_dir/playbook_runner.sh" "--network=playbook_runner_container_net:ip=172.16.1.58,alias=test-playbook-runner-proxy" "playbook_runner.sh joins its proxy network with a static IP and alias"
 assert_contains "$render_dir/playbook_runner.sh" "--network=playbook_runner_egress_net:alias=test-playbook-runner-egress" "playbook_runner.sh joins its egress network"
+assert_contains "$render_dir/playbook_runner.sh" "/srv/playbook-runner-config/resolv.conf:/etc/resolv.conf:Z,ro" "playbook_runner.sh names only its egress gateway as DNS server"
+assert_contains "$render_dir/playbook_runner.sh" "playbook_runner_egress_net || true" "playbook_runner.sh reads the egress gateway without failing the start"
 assert_not_contains "$render_dir/playbook_runner.sh" "nextcloud_container_net" "playbook_runner.sh stays off the backend network"
 assert_contains "$render_dir/playbook_runner.sh" "--env PR_TRUSTED_PROXIES=172.16.1.59" "playbook_runner.sh trusts only Traefik's address for X-Forwarded-For"
 assert_contains "$render_dir/playbook_runner.sh" "--secret playbook_runner_admin_password,target=/run/secrets/playbook_runner_admin_password" "playbook_runner.sh mounts the admin password as a secret when one is set"

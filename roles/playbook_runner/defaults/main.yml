@@ -46,6 +46,11 @@ secret_env_dir: /etc/homelab/secrets
 # SSH automation.
 playbook_runner_egress_network: playbook_runner_egress_net
 
+# Root-owned directory for files the launch script writes for the container,
+# such as the resolv.conf that names only the egress network's DNS server.
+# Kept out of playbook_runner_path, which holds only the runner's own data.
+playbook_runner_config_path: /etc/homelab/playbook_runner
+
 # Container image resolved from the approved artifact lock in vm1.yml
 playbook_runner_image: ""
 
