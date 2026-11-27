@@ -49,10 +49,12 @@ role creates the store, then remove it. Without it the role refuses a
 store path that has no `store.id`, so an unmounted disk can never become a
 new, empty store.
 
-Large WebDAV or browser uploads can take longer than Traefik's default
-60-second read timeout. Set `traefik_read_timeout: 0s` (no limit) or a
-long value if you upload large files that way. The sync client uploads in
-chunks of at most 4 MiB and is not affected.
+The iPhone photo Shortcut (homedrive 0.1.14 and later) sends each photo
+or video in one request, as do large WebDAV and browser uploads, so
+`traefik_read_timeout` defaults to `30m` instead of Traefik's 60 seconds.
+It applies to every route on the HTTPS entrypoint. Raise it, or set `0s`
+(no limit), if long videos still time out over a slow connection. The sync
+client uploads in chunks of at most 4 MiB and is not affected.
 
 Every user needs a `quota_gb`. It counts every version and the trash,
 so deleting files frees room only once retention purges them; raise the
