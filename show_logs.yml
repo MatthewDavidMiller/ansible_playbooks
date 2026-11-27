@@ -38,9 +38,10 @@
         msg: "{{ show_logs_overview.stdout_lines + show_logs_overview.stderr_lines }}"
       tags: [always, overview]
 
-    # Traefik needs public DNS to reach Let's Encrypt. Each nameserver is tried
-    # on its own because a container's list comes in a different order at each
-    # start, so one bad entry fails only some of the time.
+    # Traefik needs public DNS to reach Let's Encrypt, and playbook-runner for
+    # git and SSH. Each nameserver is tried on its own because a container's
+    # list comes in a different order at each start, so one bad entry fails
+    # only some of the time. Both should list only their egress gateway.
     - name: Read DNS from VM1 and from Traefik
       ansible.builtin.shell: |
         name=acme-v02.api.letsencrypt.org
@@ -54,6 +55,8 @@
           timeout 8 podman exec traefik nslookup "$name" "$server" 2>&1 | tail -n 3 \
             || true
         done
+        echo "== playbook-runner resolv.conf"
+        podman exec playbook_runner cat /etc/resolv.conf 2>&1 || true
         echo "== firewalld"; firewall-cmd --get-active-zones
         echo "== Podman networking"; rpm -q netavark aardvark-dns
         podman info | grep -E 'networkBackend:'

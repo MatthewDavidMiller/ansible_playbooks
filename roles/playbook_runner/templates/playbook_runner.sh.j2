@@ -5,12 +5,30 @@ set -euo pipefail
 # secrets readable only by the container user; the work directory is a
 # noexec tmpfs, so decrypted inventories and agent sockets never reach disk;
 # memory is capped without swap so secrets are never paged out.
+
+# Only the egress network's DNS server is reachable: firewalld trusts that
+# network and blocks the others. Podman lists one server per network, in a
+# different order at each start, so without this the runner can come back
+# from a restart (the deferred network migration restarts every container)
+# with an unreachable server first, and git and SSH by name then fail. If
+# the gateway cannot be read, the runner still starts with Podman's list.
+resolv_mount=()
+egress_gateway="$(/usr/bin/podman network inspect \
+  --format '{% raw %}{{ (index .Subnets 0).Gateway }}{% endraw %}' {{ playbook_runner_egress_network }} || true)"
+if [[ -n "${egress_gateway}" ]]; then
+  printf 'nameserver %s\n' "${egress_gateway}" > {{ playbook_runner_config_path }}/resolv.conf
+  resolv_mount=(--volume "{{ playbook_runner_config_path }}/resolv.conf:/etc/resolv.conf:Z,ro")
+else
+  echo "playbook_runner: no gateway for {{ playbook_runner_egress_network }}; keeping Podman's DNS servers" >&2
+fi
+
 exec /usr/bin/podman run \
 --pull=never \
 --name playbook_runner \
 --network=playbook_runner_container_net:ip={{ container_static_ips.playbook_runner_proxy }},alias={{ container_dns.aliases.playbook_runner_proxy }} \
 --network={{ playbook_runner_egress_network }}:alias={{ container_dns.aliases.playbook_runner_egress }} \
 --volume {{ playbook_runner_path }}:/var/lib/playbook-runner:Z \
+"${resolv_mount[@]}" \
 --secret playbook_runner_master_key,target=/run/secrets/playbook_runner_master_key,uid={{ playbook_runner_uid }},gid={{ playbook_runner_gid }},mode=0400 \
 {% if playbook_runner_admin_password | length > 0 %}
 --secret playbook_runner_admin_password,target=/run/secrets/playbook_runner_admin_password,uid={{ playbook_runner_uid }},gid={{ playbook_runner_gid }},mode=0400 \

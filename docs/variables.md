@@ -98,6 +98,7 @@ The three service backups need homedrive deployed (`homedrive_deploy`); their ro
 | `playbook_runner_timezone` | string | No | Zone schedules use and times are shown in. | `America/New_York` |
 | `playbook_runner_keep_runs` | integer | No | Finished runs kept. | `500` |
 | `playbook_runner_egress_network` | string | No | Dedicated non-backend outbound git/SSH network. | `playbook_runner_egress_net` |
+| `playbook_runner_config_path` | path | No | Root-owned directory for the resolv.conf the launch script writes, naming only the egress network's DNS server. | `/etc/homelab/playbook_runner` (default) |
 
 ### music-server
 

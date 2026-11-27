@@ -11,6 +11,7 @@
       - playbook_runner_master_key is match('^[0-9a-fA-F]{64}$')
       - playbook_runner_admin_password | length == 0 or (playbook_runner_admin_password | length >= 12 and playbook_runner_admin_password | length <= 128)
       - playbook_runner_path | homelab_safe_absolute_path
+      - playbook_runner_config_path | homelab_safe_absolute_path
       - secret_env_dir | homelab_safe_absolute_path
       - playbook_runner_image | homelab_immutable_digest_ref
       - playbook_runner_uid is match('^[0-9]+$')
@@ -59,6 +60,14 @@
     owner: "{{ playbook_runner_uid }}"
     group: "{{ playbook_runner_gid }}"
     mode: "0700"
+
+- name: Create playbook-runner config directory
+  ansible.builtin.file:
+    path: "{{ playbook_runner_config_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
 
 - name: Seed the playbook-runner known_hosts file
   ansible.builtin.copy:
