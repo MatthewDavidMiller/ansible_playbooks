@@ -848,6 +848,24 @@ class HomedriveTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.play = yaml.safe_load((REPO_ROOT / "vm1.yml").read_text(encoding="utf-8"))[0]
 
+    def test_traefik_lets_a_photo_upload_take_minutes(self):
+        # The iPhone photo Shortcut sends each video in one request, and
+        # Traefik's own 60s limit would cut a long one off mid-upload.
+        def seconds(value: str) -> int:
+            match = re.fullmatch(r"(\d+)(s|m|h)", str(value))
+            self.assertIsNotNone(match, f"unexpected duration {value!r}")
+            return int(match.group(1)) * {"s": 1, "m": 60, "h": 3600}[match.group(2)]
+
+        default = role_defaults("reverse_proxy")["traefik_read_timeout"]
+        self.assertTrue(
+            seconds(default) == 0 or seconds(default) >= 15 * 60,
+            f"traefik_read_timeout {default} is too short for a video upload",
+        )
+        template = (
+            REPO_ROOT / "roles" / "reverse_proxy" / "templates" / "traefik.yml.j2"
+        ).read_text(encoding="utf-8")
+        self.assertIn(f"traefik_read_timeout | default('{default}')", template)
+
     def test_paths_the_drill_deletes_cannot_overlap_kept_data(self):
         """The drill empties its scratch space; the role refuses a scratch,
         store, backup or export path inside another."""

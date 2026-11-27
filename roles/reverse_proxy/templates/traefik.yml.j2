@@ -29,7 +29,7 @@ entryPoints:
     address: ":443"
     transport:
       respondingTimeouts:
-        readTimeout: "{{ traefik_read_timeout | default('60s') }}"
+        readTimeout: "{{ traefik_read_timeout | default('30m') }}"
     http:
 {% if ns.encoded_slash_enabled %}
       encodedCharacters:

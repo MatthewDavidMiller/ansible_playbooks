@@ -41,9 +41,12 @@ porkbun_api_key_secret: ""
 secret_env_dir: /etc/homelab/secrets
 
 # How long Traefik waits for a whole request, body included. Traefik v3's
-# default (60s) cuts off any upload that takes longer, such as a large
-# WebDAV PUT to homedrive over a slow link. "0s" removes the limit.
-traefik_read_timeout: 60s
+# default (60s) cuts off any upload that takes longer. homedrive's iPhone
+# photo Shortcut sends each photo or video in one request, so a long video
+# needs minutes; 30m covers several GB over home Wi-Fi. The limit is per
+# entrypoint, so it applies to every route; the rate limit still caps how
+# many requests a client can hold open. "0s" removes the limit.
+traefik_read_timeout: 30m
 
 # Traefik image reference resolved from the approved artifact lock in vm1.yml
 traefik_image: ""
