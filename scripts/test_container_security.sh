@@ -3,7 +3,8 @@
 # Tests container capability, privilege, and memory flags
 # for the maintained VM1 services before deploying to production via Ansible.
 #
-# Usage: bash scripts/test_container_security.sh [all|static|traefik|vaultwarden|music_server|homedrive]...
+# Usage: bash scripts/test_container_security.sh [all|static|runtime|traefik|vaultwarden|music_server|homedrive]...
+#        (runtime: every target that needs an engine, i.e. all but static)
 #        bash scripts/test_container_security.sh vaultwarden 2>&1 | tee /tmp/container_test_results.txt
 # See docs/testing.md for full descriptions of each test.
 
@@ -21,19 +22,20 @@ PODMAN=${PODMAN:-podman}
 # Runtime tests use disposable bind mounts; avoid relabeling host paths.
 ENGINE_RUN=("$PODMAN" run --security-opt label=disable)
 usage() {
-  sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
 }
 should_run() {
   local selected
   for selected in "${SELECTED_TESTS[@]}"; do
     [[ "$selected" == all || "$selected" == "$1" ]] && return 0
+    [[ "$selected" == runtime && "$1" != static ]] && return 0
   done
   return 1
 }
 SELECTED_TESTS=("${@:-all}")
 for selected_test in "${SELECTED_TESTS[@]}"; do
   case "$selected_test" in
-    all|static|traefik|vaultwarden|music_server|homedrive) ;;
+    all|static|runtime|traefik|vaultwarden|music_server|homedrive) ;;
     -h|--help)
       usage
       exit 0

@@ -94,8 +94,11 @@ bash scripts/review_container_updates.sh --service traefik --service vaultwarden
 That workflow does the following:
 
 1. `python3 scripts/promote_artifacts.py --write ...`
-2. `bash scripts/test_supply_chain_policy.sh`
-3. `bash scripts/test_container_security.sh`
+2. `./scripts/toolbox.sh bash scripts/test_supply_chain_policy.sh`
+3. `./scripts/toolbox.sh bash scripts/test_container_security.sh static`
+4. `./scripts/run-runtime-container-tests.sh`, the runtime container tests against the newly locked digests
+
+The policy and static checks read files with `rg`, which the toolbox carries, so they run there; promotion and the runtime tests use the host's Podman.
 
 Trivy findings are written to `logs/container-vulnerability-findings.log`. The `logs/` directory is git ignored so local scan output is easy to inspect without being committed.
 

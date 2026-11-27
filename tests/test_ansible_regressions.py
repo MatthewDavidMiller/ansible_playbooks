@@ -287,6 +287,27 @@ class RootlessPodmanPipelineTests(unittest.TestCase):
                         f"{relative_path}:{number} reaches for Docker: {line.strip()}",
                     )
 
+    def test_host_runs_only_the_runtime_targets(self):
+        # The static checks read files with rg, which only the toolbox is
+        # promised to carry; the host wrapper must never reach them.
+        suite = self.script("scripts/test_container_security.sh").splitlines()
+        in_static = False
+        for number, line in enumerate(suite, 1):
+            if line.startswith("if should_run "):
+                in_static = line.startswith("if should_run static;")
+            elif line == "fi":
+                in_static = False
+            elif line.startswith("assert_file_") and not line.endswith("() {"):
+                with self.subTest(line=number):
+                    self.assertTrue(
+                        in_static,
+                        f"test_container_security.sh:{number} reads a file outside the static target",
+                    )
+        wrapper = self.script("scripts/run-runtime-container-tests.sh")
+        self.assertIn('targets=("${@:-runtime}")', wrapper)
+        self.assertRegex(wrapper, r"\n\s+static\|all\)\n")
+        self.assertIn('test_container_security.sh" "${targets[@]}"', wrapper)
+
     def test_pipeline_scripts_require_a_rootless_engine(self):
         for relative_path in ("scripts/toolbox.sh", "scripts/run-runtime-container-tests.sh"):
             with self.subTest(script=relative_path):

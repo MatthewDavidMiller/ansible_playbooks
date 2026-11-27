@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run the runtime container security suite against the host's Podman.
 #
-# Usage: ./scripts/run-runtime-container-tests.sh [target...]   (default: all)
+# Usage: ./scripts/run-runtime-container-tests.sh [target...]   (default: runtime)
 #
 # This is the one gate that does not run inside the toolbox. Every other gate
 # only needs somewhere to run; this one needs a local Podman rather than the
@@ -19,6 +19,10 @@
 # host besides Podman itself -- python3 with PyYAML, to read the pinned digests
 # out of the lock files -- and it says so and stops rather than failing
 # obscurely if that is missing.
+#
+# The suite's static target is not run from here: it reads files with rg,
+# which the toolbox carries and the host need not, and `make test` already
+# runs it inside the toolbox before `make test-full` reaches this script.
 
 set -euo pipefail
 
@@ -28,10 +32,22 @@ cd "${PROJECT_ROOT}"
 
 case "${1:-}" in
   -h|--help)
-    sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
 esac
+
+targets=("${@:-runtime}")
+for target in "${targets[@]}"; do
+  case "${target}" in
+    static|all)
+      echo "ERROR: \"${target}\" runs the static checks, which run in the toolbox instead:" >&2
+      echo "       ./scripts/toolbox.sh bash scripts/test_container_security.sh static" >&2
+      echo "       Pass runtime, or name runtime targets, here." >&2
+      exit 2
+      ;;
+  esac
+done
 
 PODMAN="${PODMAN:-podman}"
 
@@ -56,4 +72,4 @@ if ! python3 -c 'import yaml' >/dev/null 2>&1; then
 fi
 
 echo "Running the runtime container suite on the host against rootless Podman."
-exec bash "${SCRIPT_DIR}/test_container_security.sh" "$@"
+exec bash "${SCRIPT_DIR}/test_container_security.sh" "${targets[@]}"

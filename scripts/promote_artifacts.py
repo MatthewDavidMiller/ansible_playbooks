@@ -43,7 +43,7 @@ MINIMUM_IMAGE_AGE_HOURS = 24
 FIRST_PARTY_IMAGE_PREFIXES = ("ghcr.io/matthewdavidmiller/",)
 SHA256_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 FALLBACK_TOOL_IMAGES = {
-    "skopeo": "quay.io/skopeo/stable@sha256:ad1d2e25cf0234bb50476e753a8fc9debd4f0582cdd2ab6fd7bad9bacdfe3b9b",
+    "skopeo": "quay.io/skopeo/stable@sha256:4784191278912fc8e8dd914fd28e65540c499798d59f688f97c7e1a22a259d38",
     "cosign": "ghcr.io/sigstore/cosign/cosign@sha256:6bbe0d281d955c79f85b325f0f7e651c1bcab5a4fa4ad4903d74955178a3b2eb",
     "trivy": "public.ecr.aws/aquasecurity/trivy@sha256:016eae51fdcf989332a5404af7e8f625cd5d95d7c0907a221d080a996f556500",
 }
