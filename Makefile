@@ -49,7 +49,7 @@ test:
 # command line instead of the toolbox's mounted socket. The wrapper explains
 # why and picks where to run it.
 test-full: test
-	./scripts/run-runtime-container-tests.sh all
+	./scripts/run-runtime-container-tests.sh
 
 shell:
 	$(TOOLBOX) --shell

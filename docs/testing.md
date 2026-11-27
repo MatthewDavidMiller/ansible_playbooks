@@ -51,6 +51,8 @@ Its fixtures are host directories owned by the subuids its containers run as, so
 
 `scripts/run-runtime-container-tests.sh` therefore runs the suite on the host, and `make test-full` calls it, so this needs no flag. It is the only place in this repository that wants anything on the host beyond Podman itself — `python3` with PyYAML, to read the pinned digests out of the lock files — and it says so and stops rather than failing obscurely if that is missing.
 
+It runs only the suite's runtime targets. The `static` target reads the role templates with `rg`, which the toolbox carries and the host need not have, and `make test` has already run it inside the toolbox by the time `make test-full` gets here, so the wrapper refuses `static` and `all` rather than repeating it on the host.
+
 The Python suite includes mocked success and failure paths for artifact promotion, Proxmox provisioning, dynamic DNS, shared validation filters, and VM bootstrap behavior. It also guards the retirement of the Nextcloud stack: its roles, images, routes and addresses stay gone, and every service backup goes only to homedrive.
 
 The suite also guards failure recovery in deferred container-network migrations,
@@ -130,7 +132,7 @@ The full suite is `make test-full`. For faster debugging, pass one or more targe
 ./scripts/run-runtime-container-tests.sh traefik vaultwarden
 ```
 
-The `static` target needs no engine and is already part of `make test`.
+With no target the wrapper runs `runtime`, every target that needs an engine. The `static` target needs no engine, is already part of `make test`, and runs in the toolbox on its own with `./scripts/toolbox.sh bash scripts/test_container_security.sh static`.
 
 The runtime suite runs on the host, so image override variables are set in the shell that invokes it:
 
