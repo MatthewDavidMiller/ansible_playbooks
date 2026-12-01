@@ -52,9 +52,14 @@ new, empty store.
 The iPhone photo Shortcut (homedrive 0.1.14 and later) sends each photo
 or video in one request, as do large WebDAV and browser uploads, so
 `traefik_read_timeout` defaults to `30m` instead of Traefik's 60 seconds.
-It applies to every route on the HTTPS entrypoint. Raise it, or set `0s`
-(no limit), if long videos still time out over a slow connection. The sync
-client uploads in chunks of at most 4 MiB and is not affected.
+It applies to every route on the HTTPS entrypoint, and so to a client that
+sends its request slowly, which neither the rate limit nor the management
+allowlist stops (both run after the request is read). That is acceptable
+only because port 443 is not reachable from the internet: if it ever is,
+lower the setting to a few minutes and give uploads another path. Raise it,
+or set `0s` (no limit), if long videos still time out over a slow
+connection. The sync client uploads in chunks of at most 4 MiB and is not
+affected.
 
 Every user needs a `quota_gb`. It counts every version and the trash,
 so deleting files frees room only once retention purges them; raise the

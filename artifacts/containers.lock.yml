@@ -30,10 +30,10 @@ artifact_locked_images:
     approved_digest: sha256:6a03b369bf6d598205d013eafcbf4765b6bba46fa3883143ff16d7de6ca828eb
     notes: Approved via scripts/promote_artifacts.py
   homedrive:
-    upstream_ref: ghcr.io/matthewdavidmiller/homedrive:0.1.15
-    approved_tag: 0.1.15
+    upstream_ref: ghcr.io/matthewdavidmiller/homedrive:0.1.16
+    approved_tag: 0.1.16
     internal_repo: homelab/homedrive
     signature_required: false
     first_party: true
-    approved_digest: sha256:1633e43394c15be062f41c6baa8f13fee9d58f87631f38064840522c09b7d236
+    approved_digest: sha256:493ff660ec808968ef6c2148d5c4596efd21e5fb2ca11a59e35cb2d299714f06
     notes: Approved via scripts/promote_artifacts.py

@@ -36,6 +36,7 @@ Out of scope for the current low-disruption design:
 ## Change Rules
 
 - Do not add a public host port unless it is intentional ingress through Traefik.
+- Keep port 443 unreachable from the internet while `traefik_read_timeout` is long (30m by default, for large uploads): the limit holds a slow client's connection that long, and the management allowlist runs only after the request is read. If 443 is ever exposed, lower the timeout first.
 - Do not put Traefik on the backend database/cache network.
 - Do not add container egress by placing apps on non-internal networks unless the operational need is documented.
 - Do not use mutable image references in maintained deployment paths.
