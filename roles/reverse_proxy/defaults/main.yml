@@ -44,8 +44,11 @@ secret_env_dir: /etc/homelab/secrets
 # default (60s) cuts off any upload that takes longer. homedrive's iPhone
 # photo Shortcut sends each photo or video in one request, so a long video
 # needs minutes; 30m covers several GB over home Wi-Fi. The limit is per
-# entrypoint, so it applies to every route; the rate limit still caps how
-# many requests a client can hold open. "0s" removes the limit.
+# entrypoint, so it applies to every route, and to a client that sends its
+# request slowly: neither the rate limit nor the management allowlist stops
+# that, since both run after the request is read. 30m is safe only while
+# port 443 is not reachable from the internet (VM1's is not); lower it to a
+# few minutes if that ever changes. "0s" removes the limit.
 traefik_read_timeout: 30m
 
 # Traefik image reference resolved from the approved artifact lock in vm1.yml
