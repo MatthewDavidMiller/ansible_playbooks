@@ -9,6 +9,9 @@
 #   backups       the overview, then the backup jobs: their schedule, which
 #                 are running now and for how long, Borg's locks, and the end
 #                 of each backup log
+#   photos        the overview, then whether an iPhone's photo Shortcut
+#                 reaches VM1: the photo requests Traefik logged, and which
+#                 homedrive and Traefik settings are live
 #   <service>     the overview, then that service: traefik, vaultwarden,
 #                 playbook_runner, music_server, homedrive
 - name: Show VM1's health and service logs
@@ -18,6 +21,8 @@
     show_logs_lines: 60
     show_logs_since: 24h
     show_logs_backup_lines: 15
+    show_logs_photo_hours: 6
+    show_logs_photo_lines: 20
   tasks:
     - name: Read the overview
       ansible.builtin.shell: |
@@ -100,6 +105,42 @@
       ansible.builtin.import_tasks: standalone_tasks/show_service_logs.yml
       vars: {show_logs_container: homedrive, show_logs_unit: homedrive}
       tags: [homedrive]
+
+    # The iPhone photo Shortcut. A request that times out on the phone either
+    # never reached Traefik (the phone's network, DNS, or iOS's local-network
+    # permission for Shortcuts) or reached it and stalled; Traefik's access
+    # log tells which. Its lines hold the client address, method, path, status,
+    # and time taken, never a header, so the token is not in them.
+    - name: Read the photo backup requests
+      ansible.builtin.shell: |
+        echo "== homedrive running"
+        podman inspect homedrive --format '{% raw %}{{.ImageName}} started {{.State.StartedAt}}{% endraw %}' 2>&1
+        echo "== Traefik started"
+        podman inspect traefik --format '{% raw %}{{.State.StartedAt}}{% endraw %}' 2>&1
+        echo "== Traefik's config file: when it changed, and its read timeout"
+        podman exec traefik stat -c '%y' /etc/traefik/traefik.yml 2>&1
+        podman exec traefik grep -n readTimeout /etc/traefik/traefik.yml 2>&1
+        echo "== photo requests Traefik logged in the last {{ show_logs_photo_hours }}h"
+        logged=$(journalctl --no-pager --output=short-iso --since=-{{ show_logs_photo_hours }}h \
+          CONTAINER_NAME=traefik | grep '/api/v1/photos/' || true)
+        printf '%s' "$logged" | grep -c '' || true
+        echo "== the last {{ show_logs_photo_lines }} (address, method and path, status, bytes, time taken)"
+        printf '%s\n' "$logged" | tail -n {{ show_logs_photo_lines }}
+        echo "== requests for the Photos page in the same time"
+        journalctl --no-pager --output=short-iso --since=-{{ show_logs_photo_hours }}h \
+          CONTAINER_NAME=traefik | grep -c '"GET /photos ' || true
+      args:
+        executable: /bin/bash
+      register: show_logs_photos
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [photos]
+
+    - name: Show the photo backup requests
+      ansible.builtin.debug:
+        msg: "{{ show_logs_photos.stdout_lines + show_logs_photos.stderr_lines }}"
+      tags: [photos]
 
     # Whether a backup is working or stuck: what runs it, what is running
     # now, who holds each Borg repository's lock (a job waits up to an hour

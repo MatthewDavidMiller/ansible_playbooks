@@ -1510,6 +1510,15 @@ class BackupScheduleTests(unittest.TestCase):
         self.assertIs(task["changed_when"], False)
         self.assertEqual(task["tags"], ["backups"])
 
+    def test_show_logs_reads_the_photo_requests_without_changing_anything(self):
+        play = yaml.safe_load((REPO_ROOT / "show_logs.yml").read_text(encoding="utf-8"))[0]
+        task = next(t for t in play["tasks"] if t["name"] == "Read the photo backup requests")
+        self.assertIs(task["check_mode"], False)
+        self.assertIs(task["changed_when"], False)
+        self.assertEqual(task["tags"], ["photos"])
+        self.assertIn("/api/v1/photos/", task["ansible.builtin.shell"])
+        self.assertNotIn("Authorization", task["ansible.builtin.shell"])
+
     def test_a_second_borg_run_on_one_day_makes_a_new_archive(self):
         """run_backups.yml can run a job again the day the cron job has."""
         for parts in (("roles", "homedrive", "templates", "backup_homedrive.sh.j2"),):
