@@ -110,7 +110,7 @@ Mounts the data disk that holds homedrive's store and exports.
 
 Runs the post-deploy cleanup pass.
 
-**Key behavior:** clears package caches and vacuums the journal. Destructive container/image pruning is opt-in; volumes and networks are never pruned automatically.
+**Key behavior:** clears package caches and vacuums the journal (container logs, including homedrive's, live there; two weeks are kept at each run). Installs `/etc/logrotate.d/homelab_jobs`, which rotates the backup, drill, import, and network migration logs in `/var/log` weekly and keeps eight. Destructive container/image pruning is opt-in; volumes and networks are never pruned automatically.
 
 ---
 

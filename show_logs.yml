@@ -10,8 +10,9 @@
 #                 are running now and for how long, Borg's locks, and the end
 #                 of each backup log
 #   photos        the overview, then whether an iPhone's photo Shortcut
-#                 reaches VM1: the photo requests Traefik logged, and which
-#                 homedrive and Traefik settings are live
+#                 reaches VM1: counts of the photo requests Traefik logged,
+#                 every one that failed, and which homedrive and Traefik
+#                 settings are live
 #   <service>     the overview, then that service: traefik, vaultwarden,
 #                 playbook_runner, music_server, homedrive
 - name: Show VM1's health and service logs
@@ -21,8 +22,9 @@
     show_logs_lines: 60
     show_logs_since: 24h
     show_logs_backup_lines: 15
-    show_logs_photo_hours: 6
+    show_logs_photo_hours: 24
     show_logs_photo_lines: 20
+    show_logs_photo_failed_lines: 200
   tasks:
     - name: Read the overview
       ansible.builtin.shell: |
@@ -124,6 +126,26 @@
         logged=$(journalctl --no-pager --output=short-iso --since=-{{ show_logs_photo_hours }}h \
           CONTAINER_NAME=traefik | grep '/api/v1/photos/' || true)
         printf '%s' "$logged" | grep -c '' || true
+        # Split on quotes: $2 is the request line, $3 the status and bytes.
+        # homedrive answers "have" with yes (3 bytes) or no (2 bytes).
+        echo "== count by method, path, and status"
+        printf '%s' "$logged" | awk -F'"' '{
+            split($2, request, " "); split($3, answer, " ")
+            key = request[1] " " request[2] " " answer[1]
+            if (request[2] ~ /\/have$/ && answer[1] == 200)
+              key = key (answer[2] == 3 ? " yes" : answer[2] == 2 ? " no" : " other")
+            count[key]++
+          } END { for (key in count) print count[key], key }' | sort -k2
+        failed=$(printf '%s' "$logged" \
+          | awk -F'"' '{split($3, answer, " "); if (answer[1] !~ /^2/) print}')
+        echo "== failed requests (status not 2xx)"
+        printf '%s' "$failed" | grep -c '' || true
+        echo "== the last {{ show_logs_photo_failed_lines }} failed"
+        printf '%s\n' "$failed" | tail -n {{ show_logs_photo_failed_lines }}
+        echo "== why homedrive says photo requests failed, with the photo's name"
+        journalctl --no-pager --output=short-iso --since=-{{ show_logs_photo_hours }}h \
+          CONTAINER_NAME=homedrive | grep 'photo request failed' \
+          | tail -n {{ show_logs_photo_failed_lines }}
         echo "== the last {{ show_logs_photo_lines }} (address, method and path, status, bytes, time taken)"
         printf '%s\n' "$logged" | tail -n {{ show_logs_photo_lines }}
         echo "== requests for the Photos page in the same time"

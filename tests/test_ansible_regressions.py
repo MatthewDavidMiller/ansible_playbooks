@@ -430,6 +430,20 @@ class AnsibleRegressionTests(unittest.TestCase):
             self.assertIs(task["check_mode"], False, "or check mode shows nothing")
 
 
+class LogRotationTests(unittest.TestCase):
+    def test_every_job_log_in_var_log_is_rotated(self):
+        named = set()
+        for path in [*REPO_ROOT.glob("*.yml"), *(REPO_ROOT / "roles").glob("*/templates/*.j2")]:
+            named.update(re.findall(r"/var/log/[\w.-]+\.log\b", path.read_text(encoding="utf-8")))
+        rotated = set()
+        for path in (REPO_ROOT / "roles").glob("*/tasks/*.yml"):
+            text = path.read_text(encoding="utf-8")
+            if "/etc/logrotate.d/" in text:
+                rotated.update(re.findall(r"/var/log/[\w.-]+\.log\b", text))
+        self.assertTrue(named)
+        self.assertEqual(named - rotated, set(), "add the log to a logrotate config")
+
+
 def role_tasks(role: str, tasks_file: str = "main.yml") -> list[dict]:
     return yaml.safe_load(
         (REPO_ROOT / "roles" / role / "tasks" / tasks_file).read_text(encoding="utf-8")
@@ -1518,6 +1532,15 @@ class BackupScheduleTests(unittest.TestCase):
         self.assertEqual(task["tags"], ["photos"])
         self.assertIn("/api/v1/photos/", task["ansible.builtin.shell"])
         self.assertNotIn("Authorization", task["ansible.builtin.shell"])
+
+    def test_show_logs_lists_failed_photo_requests_apart_from_successes(self):
+        """A few failures must not scroll away behind a thousand successes."""
+        play = yaml.safe_load((REPO_ROOT / "show_logs.yml").read_text(encoding="utf-8"))[0]
+        task = next(t for t in play["tasks"] if t["name"] == "Read the photo backup requests")
+        self.assertIn("show_logs_photo_failed_lines", play["vars"])
+        self.assertIn("count by method, path, and status", task["ansible.builtin.shell"])
+        self.assertIn("grep 'photo request failed'", task["ansible.builtin.shell"])
+        self.assertIn('tail -n {{ show_logs_photo_failed_lines }}', task["ansible.builtin.shell"])
 
     def test_a_second_borg_run_on_one_day_makes_a_new_archive(self):
         """run_backups.yml can run a job again the day the cron job has."""

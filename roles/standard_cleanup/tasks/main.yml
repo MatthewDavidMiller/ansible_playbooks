@@ -32,3 +32,31 @@
   when:
     - standard_cleanup_prune_podman_containers | bool
     - not (apply_runtime_changes_on_reboot | default(false) | bool)
+
+# The jobs that append to their own files in /var/log; container and unit
+# output goes to the journal, vacuumed above. delaycompress: a backup still
+# running at rotation keeps writing to the renamed file. dynamic_dns has its
+# own config, and logrotate refuses a file listed twice.
+- name: Rotate the job logs in /var/log
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/homelab_jobs
+    content: |
+      /var/log/vaultwarden_backup.log
+      /var/log/playbook_runner_backup.log
+      /var/log/music_server_backup.log
+      /var/log/homedrive_backup.log
+      /var/log/homedrive_drill.log
+      /var/log/homedrive_import.log
+      /var/log/homelab-container-network-migration.log
+      {
+          weekly
+          rotate 8
+          compress
+          delaycompress
+          missingok
+          notifempty
+      }
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
