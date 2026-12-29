@@ -16,8 +16,8 @@ exec /usr/bin/podman run \
 {% if homedrive_export_path | length > 0 %}
 --volume {{ homedrive_export_path }}:/srv/exports:z \
 {% endif %}
---tmpfs /run:rw,noexec,nosuid,nodev,size=1m \
---secret homedrive_users,target=/run/secrets/homedrive_users,uid={{ homedrive_uid }},gid={{ homedrive_gid }},mode=0400 \
+--secret homedrive_users,target=/run/homedrive_users,uid={{ homedrive_uid }},gid={{ homedrive_gid }},mode=0400 \
+--env HD_USERS_FILE=/run/homedrive_users \
 --env HD_TRUSTED_PROXIES={{ route_proxy_traefik_ips.homedrive_container_net }} \
 --env HD_SECURE_COOKIES=true \
 --env HD_MIN_FREE_GB={{ homedrive_min_free_gb }} \

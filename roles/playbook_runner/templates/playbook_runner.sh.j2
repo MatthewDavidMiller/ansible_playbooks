@@ -29,12 +29,12 @@ exec /usr/bin/podman run \
 --network={{ playbook_runner_egress_network }}:alias={{ container_dns.aliases.playbook_runner_egress }} \
 --volume {{ playbook_runner_path }}:/var/lib/playbook-runner:Z \
 "${resolv_mount[@]}" \
---tmpfs /run:rw,noexec,nosuid,nodev,size=1m \
 --mount type=tmpfs,destination=/run/playbook-runner,tmpfs-size=256M,tmpfs-mode=0700,U=true,noexec,nosuid,nodev \
---secret playbook_runner_master_key,target=/run/secrets/playbook_runner_master_key,uid={{ playbook_runner_uid }},gid={{ playbook_runner_gid }},mode=0400 \
+--secret playbook_runner_master_key,target=/run/playbook_runner_master_key,uid={{ playbook_runner_uid }},gid={{ playbook_runner_gid }},mode=0400 \
+--env PR_MASTER_KEY_FILE=/run/playbook_runner_master_key \
 {% if playbook_runner_admin_password | length > 0 %}
---secret playbook_runner_admin_password,target=/run/secrets/playbook_runner_admin_password,uid={{ playbook_runner_uid }},gid={{ playbook_runner_gid }},mode=0400 \
---env PR_ADMIN_PASSWORD_FILE=/run/secrets/playbook_runner_admin_password \
+--secret playbook_runner_admin_password,target=/run/playbook_runner_admin_password,uid={{ playbook_runner_uid }},gid={{ playbook_runner_gid }},mode=0400 \
+--env PR_ADMIN_PASSWORD_FILE=/run/playbook_runner_admin_password \
 {% endif %}
 --env PR_TIMEZONE={{ playbook_runner_timezone }} \
 --env PR_TRUSTED_PROXIES={{ route_proxy_traefik_ips.playbook_runner_container_net }} \
