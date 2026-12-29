@@ -2,7 +2,7 @@
 
 ## Local Validation Pipeline
 
-Every check in this repository runs inside a pinned Alpine toolbox image built from [`tools/toolbox/Dockerfile`](../tools/toolbox/Dockerfile). Rootless Podman is the only thing a workstation needs: `ansible-core`, `ansible-lint`, `yamllint`, `shellcheck`, Python, and the collections pinned in `collections/requirements.yml` all live in the image, so every commit is validated against the same tool versions no matter which machine runs the gate.
+Every check in this repository runs inside a pinned Alpine toolbox image built from [`tools/toolbox/Dockerfile`](../tools/toolbox/Dockerfile). Rootless Podman is the only thing a workstation needs: `ansible-core`, `ansible-lint`, `yamllint`, `shellcheck`, and Python all live in the image, so every commit is validated against the same tool versions no matter which machine runs the gate.
 
 **Set up once:**
 
@@ -29,7 +29,7 @@ That builds the toolbox image and points `core.hooksPath` at `hooks/`, so the ga
 `scripts/toolbox.sh` builds the image on first use and execs straight through when it is already inside one, so the hook → `test-local.sh` → `lint.sh` chain runs in a single container rather than nesting three.
 
 - The base image is the digest-pinned Alpine entry in [`artifacts/test_images.lock.yml`](../artifacts/test_images.lock.yml), the same lock the runtime container tests read. Bumping the toolbox base is therefore an ordinary reviewed lock-file change, not a second pin to keep in sync.
-- The image tag is a content hash of the Dockerfile, `tests/requirements-dev.txt`, `collections/requirements.yml`, and that base digest. Changing any pin names a different image, rebuilds on the next gate run, and drops the image it replaces.
+- The image tag is a content hash of the Dockerfile, `tests/requirements-dev.txt`, and that base digest. Changing any pin names a different image, rebuilds on the next gate run, and drops the image it replaces.
 - The repository is bind-mounted at its own absolute path, and so is `/tmp`. Containers started from inside the toolbox run on the host engine and are handed bind-mount paths, which the host resolves in its own filesystem — any other mount point would silently mount the wrong directory.
 - The container runs as the invoking user, so a gate leaves no root-owned files in the working tree.
 - The host's Podman API socket is mounted and `CONTAINER_HOST` points at it, so the image-review tool fallbacks can start their pinned containers. The client in the image is `podman-remote`, installed as `podman`, which speaks Podman's own API rather than the Docker-compatible one. Enable the socket with `systemctl --user enable --now podman.socket`.
@@ -217,7 +217,7 @@ It runs as part of `make test`. To run it alone:
 - Run `scripts/promote_artifacts.py --check-tools` after provisioning a new control node so missing native binaries or missing container-engine fallback are caught early.
 - Run `scripts/test_supply_chain_policy.sh` after changing image refs, bootstrap tooling, or dependency manifests.
 - Run `scripts/test_supply_chain_policy.sh` and `scripts/test_container_security.sh static` after changing container-network tasks. These checks cover route-owned proxy networks and the deferred migration path used when staged VM1 runs would otherwise interrupt playbook-runner.
-- Bumping a Python pin in `tests/requirements-dev.txt`, a collection in `collections/requirements.yml`, or the Alpine digest in `artifacts/test_images.lock.yml` rebuilds the toolbox on the next gate run. No separate rebuild step is needed; `make install` forces one.
+- Bumping a Python pin in `tests/requirements-dev.txt` or the Alpine digest in `artifacts/test_images.lock.yml` rebuilds the toolbox on the next gate run. No separate rebuild step is needed; `make install` forces one.
 - Use `bash scripts/review_container_updates.sh --service <name>` when updating `artifacts/containers.lock.yml` so digest resolution, signature verification, scanning, and runtime hardening checks happen in one sequence.
 - playbook-runner host verification depends on real `playbook_runner_known_hosts` content in inventory; the static checks validate the launch script, not your real host keys.
 - VM1 backups remain intentionally unencrypted for this homelab. The hardening focus is on safer temp-file handling and reduced credential exposure, not backup-at-rest encryption.

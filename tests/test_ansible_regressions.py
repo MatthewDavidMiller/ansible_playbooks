@@ -53,23 +53,27 @@ class DataDiskTests(unittest.TestCase):
         """A directory made before the mount lands on the OS disk under it, and
         a mount owned by a service role would go when that service is removed."""
         tasks = role_tasks("data_disk")
-        mounts = [t for t in tasks if "ansible.posix.mount" in t]
-        self.assertEqual(len(mounts), 1)
-        self.assertEqual(mounts[0]["ansible.posix.mount"]["path"], "{{ data_disk_mount_path }}")
-        self.assertEqual(mounts[0]["ansible.posix.mount"]["opts"], "rw,auto", "opts that differ remount the disk")
+        fstab = [t for t in tasks if t.get("ansible.builtin.lineinfile", {}).get("path") == "/etc/fstab"]
+        self.assertEqual(len(fstab), 1)
+        self.assertEqual(
+            fstab[0]["ansible.builtin.lineinfile"]["line"],
+            "{{ data_disk }} {{ data_disk_mount_path }} ext4 rw,auto 0 0",
+            "opts that differ remount the disk",
+        )
         self.assertFalse(
-            [t for t in role_tasks("music_server") if "ansible.posix.mount" in t],
+            [t for t in role_tasks("music_server") if t.get("ansible.builtin.lineinfile", {}).get("path") == "/etc/fstab"],
             "the data disk is mounted only by the data_disk role",
         )
         # homedrive mounts only a disk of its own (homedrive_disk), never the shared one.
-        own = [t for t in role_tasks("homedrive") if "ansible.posix.mount" in t]
+        own = [t for t in role_tasks("homedrive") if t.get("name") == "Mount the homedrive disk"]
         self.assertEqual([t["when"] for t in own], ["homedrive_disk | length > 0"])
         play = yaml.safe_load((REPO_ROOT / "vm1.yml").read_text(encoding="utf-8"))[0]
         roles = play["roles"]
         for user in ("music_server", "homedrive"):
             with self.subTest(user=user):
                 self.assertLess(roles.index("data_disk"), roles.index(user))
-        self.assertEqual(mounts[0]["ansible.posix.mount"]["state"], "mounted")
+        mount = next(t for t in tasks if t["name"] == "Mount the data disk")
+        self.assertEqual(mount["ansible.builtin.command"]["argv"], ["/usr/bin/mount", "{{ data_disk_mount_path }}"])
 
     def test_the_data_disk_is_set_by_its_own_variables(self):
         defaults = yaml.safe_load(
@@ -173,7 +177,10 @@ class RetiredNextcloudStackTests(unittest.TestCase):
                 "Validate backup inputs before changing the host",
                 "Install backup packages",
                 "Create Borg Backup directory",
+                "Configure backup disk fstab entry",
+                "Check whether the backup disk is currently mounted",
                 "Mount Disk for backups",
+                "Remount backup disk after fstab change",
                 "Init backup repo Script",
             ],
         )

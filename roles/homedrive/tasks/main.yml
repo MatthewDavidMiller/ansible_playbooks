@@ -74,13 +74,53 @@
     mode: "0700"
 
 - name: Mount the homedrive disk
-  ansible.posix.mount:
-    path: "{{ homedrive_path }}"
-    src: "{{ homedrive_disk }}"
-    fstype: ext4
-    opts: rw,auto,nodev,nosuid,noexec
-    state: mounted
   when: homedrive_disk | length > 0
+  block:
+    - name: Create the homedrive mount point directory
+      ansible.builtin.file:
+        path: "{{ homedrive_path }}"
+        state: directory
+        owner: "{{ homedrive_uid }}"
+        group: "{{ homedrive_gid }}"
+        mode: "0700"
+
+    - name: Configure homedrive disk fstab entry
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: '^[^\s#]+\s+{{ homedrive_path | regex_escape }}\s+'
+        line: "{{ homedrive_disk }} {{ homedrive_path }} ext4 rw,auto,nodev,nosuid,noexec 0 0"
+      register: homedrive_disk_fstab
+
+    - name: Check whether the homedrive disk is currently mounted
+      ansible.builtin.command:
+        argv:
+          - mountpoint
+          - -q
+          - "{{ homedrive_path }}"
+      register: homedrive_disk_mountpoint
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Mount homedrive disk filesystem
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/mount
+          - "{{ homedrive_path }}"
+      when: homedrive_disk_mountpoint.rc != 0
+      changed_when: true
+
+    - name: Remount homedrive disk after fstab change
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/mount
+          - -o
+          - remount
+          - "{{ homedrive_path }}"
+      when:
+        - homedrive_disk_mountpoint.rc == 0
+        - homedrive_disk_fstab.changed
+      changed_when: true
 
 # Only ever creates the directory; ownership changes are limited to the top
 # level, so nothing inside an existing store is touched.
@@ -92,11 +132,32 @@
     group: "{{ homedrive_gid }}"
     mode: "0700"
 
+- name: Read local SELinux file context rules for homedrive
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/semanage
+      - fcontext
+      - -l
+      - -C
+      - -n
+  register: homedrive_local_fcontexts
+  check_mode: false
+  changed_when: false
+
 - name: Label the homedrive store as container content
-  community.general.sefcontext:
-    target: "{{ homedrive_path }}(/.*)?"
-    setype: container_file_t
-    state: present
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/semanage
+      - fcontext
+      - "{{ '-m' if (homedrive_local_fcontexts.stdout_lines | select('match', '^' ~ ((homedrive_path ~ '(/.*)?') | regex_escape) ~ '\\s') | list | length > 0) else '-a' }}"
+      - -t
+      - container_file_t
+      - "{{ homedrive_path }}(/.*)?"
+  when: >-
+    homedrive_local_fcontexts.stdout_lines
+    | select('match', '^' ~ ((homedrive_path ~ '(/.*)?') | regex_escape) ~ '\\s.*:container_file_t:')
+    | list | length == 0
+  changed_when: true
 
 - name: Create the homedrive export directory
   ansible.builtin.file:

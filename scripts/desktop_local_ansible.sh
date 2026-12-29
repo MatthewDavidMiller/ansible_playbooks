@@ -10,4 +10,3 @@ localhost ansible_connection=local
 EOF
 
 systemctl start "dhcpcd.service"
-ansible-galaxy collection install -r collections/requirements.yml -p ./collections

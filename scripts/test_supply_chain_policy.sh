@@ -88,7 +88,7 @@ assert_match "^artifact_locked_images:" "container artifact lock file exists" ar
 assert_no_match "vulnerability_exception" "lock file carries no standing vulnerability exceptions" artifacts/containers.lock.yml
 assert_match "approved_tag:" "lock entries record the reviewed release tag" artifacts/containers.lock.yml
 assert_no_match "test_locked_images:([[:space:]]|.)*image:[[:space:]]+[^[:space:]]+:[^@[:space:]]+$" "test helper images are immutable" artifacts/test_images.lock.yml
-assert_match "^collections:" "pinned collection manifest exists" collections/requirements.yml
+assert_no_match "(ansible\\.posix|community\\.general|community\\.crypto)\\." "playbooks and roles use only ansible.builtin modules" roles vm1.yml homelab_vms.yml update_homelab_vms.yml reboot_vms.yml show_logs.yml homedrive_import.yml run_backups.yml standalone_tasks
 assert_no_fixed_match "--pull=newer" "maintained launch scripts do not auto-pull on start" roles docs scripts vm1.yml
 assert_no_fixed_match "--privileged" "maintained launch scripts do not run privileged containers" roles docs scripts vm1.yml
 assert_no_match "[:=][[:space:]]*[^[:space:]'\"]+:latest\\b" "maintained configuration does not use mutable latest tags" roles docs scripts vm1.yml
@@ -99,8 +99,8 @@ assert_match "update_only:[[:space:]]*true" "standard_update_packages applies th
 assert_match "^standard_update_apply_full_updates:[[:space:]]*true$" "full OS updates are enabled during normal convergence" roles/standard_update_packages/defaults/main.yml
 assert_match "crb enable" "standard_update_packages enables CRB when EPEL is enabled" roles/standard_update_packages/tasks/main.yml
 assert_match "standard_update_enable_epel" "CRB enable is gated on EPEL being enabled" roles/standard_update_packages/tasks/main.yml
-assert_match "ansible-galaxy collection install -r collections/requirements\\.yml" "control-node installs use the pinned collection manifest" scripts/desktop_local_ansible.sh docs/guides/getting-started.md
-assert_no_match "ansible-galaxy collection install (community|ansible\\.posix)" "collection installs must not bypass the pinned requirements file" scripts docs
+assert_no_match "ansible-galaxy collection install" "repository does not install external Ansible collections" scripts tools roles docs
+assert_not_tracked "no external collection manifest is tracked" collections/requirements.yml collections/requirements.yaml
 assert_no_match "\\.latest\\." "mutable cloud image URLs are not allowed" scripts/proxmox_initial_setup.py artifacts/cloud_images.lock.yml docs/guides/proxmox-setup.md
 assert_not_tracked "real local Trivy VEX/ignore files are not committed" .trivyignore .trivyignore.yaml trivy-vex.json logs/.trivyignore logs/.trivyignore.yaml logs/trivy-vex.json logs/container-vulnerability-findings.log logs/container-vulnerability-remediation.md
 

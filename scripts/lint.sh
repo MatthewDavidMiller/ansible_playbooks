@@ -49,7 +49,6 @@ SYNTAX_CHECK_INVENTORY='vm1,homelab,'
 mapfile -d '' -t SHELL_SCRIPTS < <(
   find "${PROJECT_ROOT}" \
     -path "${PROJECT_ROOT}/.git" -prune -o \
-    -path "${PROJECT_ROOT}/collections/ansible_collections" -prune -o \
     -path "${PROJECT_ROOT}/env" -prune -o \
     -path "${PROJECT_ROOT}/logs" -prune -o \
     -type f \( -name '*.sh' -o -path "${PROJECT_ROOT}/hooks/*" \) \

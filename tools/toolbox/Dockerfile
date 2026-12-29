@@ -1,7 +1,6 @@
-# The validation toolbox: every linter, test runner, and collection this
-# repository's gates depend on, so a workstation needs nothing from the host
-# but rootless Podman. scripts/toolbox.sh builds this image and runs the
-# gates inside it.
+# The validation toolbox: every linter and test runner this repository's gates
+# depend on, so a workstation needs nothing from the host but rootless Podman.
+# scripts/toolbox.sh builds this image and runs the gates inside it.
 #
 # The base is the digest-pinned Alpine image the local validation scripts
 # already use. scripts/toolbox.sh reads it out of artifacts/test_images.lock.yml
@@ -87,16 +86,6 @@ RUN python3 -m venv /opt/venv \
     && /opt/venv/bin/python -m pip install --no-cache-dir --upgrade pip \
     && /opt/venv/bin/python -m pip install --no-cache-dir -r /tmp/requirements-dev.txt \
     && rm /tmp/requirements-dev.txt
-
-# The pinned collections, installed from the same manifest a control node uses.
-# /usr/share/ansible/collections is already the second entry in ansible.cfg's
-# collections_path, so the playbooks resolve them here without the gates having
-# to populate the git-ignored collections/ansible_collections/ in the tree.
-COPY collections/requirements.yml /tmp/collections-requirements.yml
-RUN /opt/venv/bin/ansible-galaxy collection install \
-        -r /tmp/collections-requirements.yml \
-        -p /usr/share/ansible/collections \
-    && rm /tmp/collections-requirements.yml
 
 ENV PATH="/opt/venv/bin:${PATH}"
 

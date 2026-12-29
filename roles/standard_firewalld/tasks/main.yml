@@ -30,164 +30,160 @@
     state: started
   when: not (apply_runtime_changes_on_reboot | default(false) | bool)
 
+- name: Select firewalld command for current mode
+  ansible.builtin.set_fact:
+    standard_firewalld_cmd: >-
+      {{ ['/usr/bin/firewall-offline-cmd']
+         if (apply_runtime_changes_on_reboot | default(false) | bool)
+         else ['/usr/bin/firewall-cmd', '--permanent'] }}
+
+- name: Read public zone target
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--get-target'] }}"
+  register: standard_firewalld_public_target
+  check_mode: false
+  changed_when: false
+
 - name: Set default action for public to drop
-  ansible.posix.firewalld:
-    zone: public
-    target: DROP
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: present
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--set-target=DROP'] }}"
+  when: standard_firewalld_public_target.stdout | trim != 'DROP'
+  changed_when: true
+
+- name: Read configured firewalld zones
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--get-zones'] }}"
+  register: standard_firewalld_zones
+  check_mode: false
+  changed_when: false
 
 - name: Create new zone and set it to drop
-  ansible.posix.firewalld:
-    zone: homelab
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: present
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--new-zone=homelab'] }}"
+  when: "'homelab' not in standard_firewalld_zones.stdout.split()"
+  changed_when: true
+
+- name: Read homelab zone target
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--get-target'] }}"
+  register: standard_firewalld_homelab_target
+  check_mode: false
+  changed_when: false
+  when: "'homelab' in standard_firewalld_zones.stdout.split()"
 
 - name: Set zone to drop
-  ansible.posix.firewalld:
-    zone: homelab
-    target: DROP
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: present
-
-- name: Read permanent homelab sources while staging offline changes
   ansible.builtin.command:
-    argv:
-      - /usr/bin/firewall-offline-cmd
-      - --zone=homelab
-      - --list-sources
-  register: standard_firewalld_offline_homelab_sources
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--set-target=DROP'] }}"
+  when: >-
+    'homelab' not in standard_firewalld_zones.stdout.split()
+    or (standard_firewalld_homelab_target.stdout | default('') | trim) != 'DROP'
+  changed_when: true
+
+- name: Read permanent homelab sources
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--list-sources'] }}"
+  register: standard_firewalld_homelab_sources_raw
   check_mode: false
   changed_when: false
-  when: apply_runtime_changes_on_reboot | default(false) | bool
-
-- name: Read permanent homelab sources from running firewalld
-  ansible.builtin.command:
-    argv:
-      - /usr/bin/firewall-cmd
-      - --permanent
-      - --zone=homelab
-      - --list-sources
-  register: standard_firewalld_online_homelab_sources
-  check_mode: false
-  changed_when: false
-  when: not (apply_runtime_changes_on_reboot | default(false) | bool)
+  when: "'homelab' in standard_firewalld_zones.stdout.split()"
 
 - name: Select current permanent homelab sources
   ansible.builtin.set_fact:
     standard_firewalld_homelab_sources: >-
-      {{ (standard_firewalld_offline_homelab_sources.stdout
-          if apply_runtime_changes_on_reboot | default(false) | bool
-          else standard_firewalld_online_homelab_sources.stdout).split() }}
+      {{ (standard_firewalld_homelab_sources_raw.stdout | default('')).split() }}
 
 - name: Remove stale homelab source assignments
-  ansible.posix.firewalld:
-    zone: homelab
-    source: "{{ stale_source }}"
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: disabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--remove-source=' ~ stale_source] }}"
+  register: standard_firewalld_remove_stale
   loop: >-
     {{ standard_firewalld_homelab_sources
        | difference((management_network + [ip_ansible]) | unique) }}
   loop_control:
     loop_var: stale_source
+  changed_when: "'NOT_ENABLED' not in standard_firewalld_remove_stale.stderr"
 
 - name: Set management source for zone
-  ansible.posix.firewalld:
-    zone: homelab
-    source: "{{ mgmt_net }}"
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: enabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--add-source=' ~ mgmt_net] }}"
+  register: standard_firewalld_add_mgmt
   loop: "{{ management_network }}"
   loop_control:
     loop_var: mgmt_net
+  changed_when: "'ALREADY_ENABLED' not in standard_firewalld_add_mgmt.stderr"
 
 - name: Set ansible source for zone
-  ansible.posix.firewalld:
-    zone: homelab
-    source: "{{ ip_ansible }}"
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: enabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--add-source=' ~ ip_ansible] }}"
+  register: standard_firewalld_add_ansible
+  changed_when: "'ALREADY_ENABLED' not in standard_firewalld_add_ansible.stderr"
+
+- name: Check icmp block inversion in homelab zone
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--query-icmp-block-inversion'] }}"
+  register: standard_firewalld_icmp_inversion
+  failed_when: false
+  check_mode: false
+  changed_when: false
 
 - name: Enable icmp block inversion
-  ansible.posix.firewalld:
-    zone: homelab
-    icmp_block_inversion: true
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: enabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--add-icmp-block-inversion'] }}"
+  when: standard_firewalld_icmp_inversion.rc != 0
+  changed_when: true
 
 - name: Allow SSH
-  ansible.posix.firewalld:
-    zone: homelab
-    service: ssh
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: enabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--add-service=ssh'] }}"
+  register: standard_firewalld_allow_ssh
+  changed_when: "'ALREADY_ENABLED' not in standard_firewalld_allow_ssh.stderr"
 
 - name: Allow icmp
-  ansible.posix.firewalld:
-    zone: homelab
-    icmp_block: echo-request
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: enabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=homelab', '--add-icmp-block=echo-request'] }}"
+  register: standard_firewalld_allow_icmp
+  changed_when: "'ALREADY_ENABLED' not in standard_firewalld_allow_icmp.stderr"
 
 - name: Disable SSH in default zone
-  ansible.posix.firewalld:
-    zone: public
-    service: ssh
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: disabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--remove-service=ssh'] }}"
+  register: standard_firewalld_disable_public_ssh
+  changed_when: "'NOT_ENABLED' not in standard_firewalld_disable_public_ssh.stderr"
 
 - name: Disable SSH in default zone 2
-  ansible.posix.firewalld:
-    zone: public
-    port: 22/tcp
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: disabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--remove-port=22/tcp'] }}"
+  register: standard_firewalld_disable_public_ssh_port
+  changed_when: "'NOT_ENABLED' not in standard_firewalld_disable_public_ssh_port.stderr"
 
 - name: Disable cockpit in default zone
-  ansible.posix.firewalld:
-    zone: public
-    service: cockpit
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: disabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--remove-service=cockpit'] }}"
+  register: standard_firewalld_disable_cockpit
+  changed_when: "'NOT_ENABLED' not in standard_firewalld_disable_cockpit.stderr"
 
 - name: Disable dhcpv6-client in default zone
-  ansible.posix.firewalld:
-    zone: public
-    service: dhcpv6-client
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: disabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--remove-service=dhcpv6-client'] }}"
+  register: standard_firewalld_disable_dhcpv6
+  changed_when: "'NOT_ENABLED' not in standard_firewalld_disable_dhcpv6.stderr"
 
 - name: Disable mdns in default zone
-  ansible.posix.firewalld:
-    zone: public
-    service: mdns
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: disabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--remove-service=mdns'] }}"
+  register: standard_firewalld_disable_mdns
+  changed_when: "'NOT_ENABLED' not in standard_firewalld_disable_mdns.stderr"
 
 - name: Set interface for public zone
-  ansible.posix.firewalld:
-    zone: public
-    interface: "{{ default_interface }}"
-    permanent: true
-    immediate: "{{ not (apply_runtime_changes_on_reboot | default(false) | bool) }}"
-    state: enabled
+  ansible.builtin.command:
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--add-interface=' ~ default_interface] }}"
+  register: standard_firewalld_public_iface
+  changed_when: "'ALREADY_ENABLED' not in standard_firewalld_public_iface.stderr"
 
 - name: Reload firewalld
-  ansible.builtin.command: firewall-cmd --reload
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/firewall-cmd
+      - --reload
   changed_when: false
   when: not (apply_runtime_changes_on_reboot | default(false) | bool)

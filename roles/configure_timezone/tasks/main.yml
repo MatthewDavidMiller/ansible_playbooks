@@ -1,4 +1,20 @@
 ---
+- name: Check current timezone
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/timedatectl
+      - show
+      - --property=Timezone
+      - --value
+  register: configure_timezone_current
+  check_mode: false
+  changed_when: false
+
 - name: Set the timezone
-  community.general.timezone:
-    name: US/Eastern
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/timedatectl
+      - set-timezone
+      - US/Eastern
+  when: configure_timezone_current.stdout | trim != 'US/Eastern'
+  changed_when: true

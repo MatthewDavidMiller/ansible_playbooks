@@ -7,8 +7,7 @@
 #
 # Rootless Podman is the only engine this pipeline supports, and the only thing
 # it needs from the host. ansible-core, ansible-lint, yamllint, shellcheck,
-# Python, and the pinned collections all live in the image built from
-# tools/toolbox/Dockerfile.
+# Python live in the image built from tools/toolbox/Dockerfile.
 #
 # Rootless is a requirement rather than a preference. A rootful engine runs the
 # gate as real root, so every file a gate writes into the working tree comes
@@ -38,7 +37,6 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 DOCKERFILE="${PROJECT_ROOT}/tools/toolbox/Dockerfile"
 REQUIREMENTS="${PROJECT_ROOT}/tests/requirements-dev.txt"
-COLLECTIONS="${PROJECT_ROOT}/collections/requirements.yml"
 TEST_LOCK_FILE="${TEST_LOCK_FILE:-${PROJECT_ROOT}/artifacts/test_images.lock.yml}"
 TOOLBOX_REPO=ansible-toolbox
 
@@ -68,13 +66,13 @@ alpine_ref() {
 }
 
 # The tag is the digest of everything that determines what lands in the image.
-# A changed base digest, Python pin, or collection version therefore names a
-# different image, and the rebuild happens on the next gate run.
+# A changed base digest or Python pin therefore names a different image, and
+# the rebuild happens on the next gate run.
 toolbox_tag() {
   local digest
   digest="$(
     {
-      cat "${DOCKERFILE}" "${REQUIREMENTS}" "${COLLECTIONS}"
+      cat "${DOCKERFILE}" "${REQUIREMENTS}"
       alpine_ref
     } | sha256sum | cut -c1-16
   )"
@@ -120,7 +118,7 @@ build_toolbox() {
   # Dockerfile's SHELL instruction.
   #
   # The build context is the repository root: the image copies the pinned
-  # Python requirements and collection manifest out of the tree itself.
+  # Python requirements out of the tree itself.
   "${ENGINE[@]}" build --format docker \
     --build-arg "ALPINE_REF=${ref}" \
     -f "${DOCKERFILE}" -t "${tag}" "${PROJECT_ROOT}"

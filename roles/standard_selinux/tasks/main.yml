@@ -6,34 +6,119 @@
       - setroubleshoot-server
     state: present
 
-- name: Ensure SELinux is enforcing
-  ansible.posix.selinux:
-    policy: targeted
-    state: enforcing
+- name: Ensure SELinux config enforces targeted policy
+  ansible.builtin.lineinfile:
+    path: /etc/selinux/config
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    create: false
+  loop:
+    - regexp: "^SELINUX="
+      line: "SELINUX=enforcing"
+    - regexp: "^SELINUXTYPE="
+      line: "SELINUXTYPE=targeted"
+
+- name: Check current SELinux runtime mode
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/getenforce
+  register: standard_selinux_mode
+  check_mode: false
+  changed_when: false
+
+- name: Set SELinux runtime mode to enforcing when permissive
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/setenforce
+      - "1"
+  when: standard_selinux_mode.stdout | trim == 'Permissive'
+  changed_when: true
+
+- name: Check container_manage_cgroup SELinux boolean
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/getsebool
+      - container_manage_cgroup
+  register: standard_selinux_container_cgroup_bool
+  check_mode: false
+  changed_when: false
 
 - name: Allow containers to manage cgroups (Podman + systemd)
-  ansible.posix.seboolean:
-    name: container_manage_cgroup
-    state: true
-    persistent: true
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/setsebool
+      - -P
+      - container_manage_cgroup
+      - "on"
+  when: "' --> on' not in standard_selinux_container_cgroup_bool.stdout"
+  changed_when: true
+
+- name: Check host-specific SELinux booleans
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/getsebool
+      - "{{ item.name }}"
+  register: standard_selinux_extra_boolean_checks
+  loop: "{{ standard_selinux_extra_booleans }}"
+  check_mode: false
+  changed_when: false
 
 - name: Apply host-specific SELinux booleans
-  ansible.posix.seboolean:
-    name: "{{ item.name }}"
-    state: "{{ item.state | default(true) }}"
-    persistent: "{{ item.persistent | default(true) }}"
-  loop: "{{ standard_selinux_extra_booleans }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['/usr/sbin/setsebool']
+         + (['-P'] if (item.item.persistent | default(true) | bool) else [])
+         + [item.item.name, 'on' if (item.item.state | default(true) | bool) else 'off'] }}
+  loop: "{{ standard_selinux_extra_boolean_checks.results }}"
+  when: >-
+    (' --> ' ~ ('on' if (item.item.state | default(true) | bool) else 'off'))
+    not in item.stdout
+  changed_when: true
+
+- name: Read local SELinux file context rules
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/semanage
+      - fcontext
+      - -l
+      - -C
+      - -n
+  register: standard_selinux_local_fcontexts
+  check_mode: false
+  changed_when: false
+  when: standard_selinux_extra_fcontexts | length > 0
 
 - name: Apply host-specific SELinux file contexts
-  community.general.sefcontext:
-    target: "{{ item.target }}"
-    setype: "{{ item.setype }}"
-    state: "{{ item.state | default('present') }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['/usr/sbin/semanage', 'fcontext']
+         + (['-d', item.target]
+            if (item.state | default('present')) == 'absent'
+            else [
+              '-m' if (standard_selinux_local_fcontexts.stdout_lines
+                       | select('match', '^' ~ (item.target | regex_escape) ~ '\\s')
+                       | list | length > 0) else '-a',
+              '-t', item.setype, item.target
+            ]) }}
   loop: "{{ standard_selinux_extra_fcontexts }}"
   register: standard_selinux_extra_fcontext_changes
+  when: >-
+    ((item.state | default('present')) == 'absent'
+     and (standard_selinux_local_fcontexts.stdout_lines
+          | select('match', '^' ~ (item.target | regex_escape) ~ '\\s')
+          | list | length > 0))
+    or ((item.state | default('present')) != 'absent'
+        and (standard_selinux_local_fcontexts.stdout_lines
+             | select('match', '^' ~ (item.target | regex_escape) ~ '\\s.*:' ~ (item.setype | regex_escape) ~ ':')
+             | list | length == 0))
+  changed_when: true
 
 - name: Restore host-specific SELinux file contexts
-  ansible.builtin.command: "restorecon -RFv {{ item.item.restore_path | default(item.item.target) }}"
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/restorecon
+      - -RFv
+      - "{{ item.item.restore_path | default(item.item.target) }}"
   changed_when: item.changed
   loop: "{{ standard_selinux_extra_fcontext_changes.results }}"
   when: item.changed

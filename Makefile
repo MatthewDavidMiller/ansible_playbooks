@@ -27,12 +27,12 @@ help:
 	@echo "  clean       Remove toolbox images and local validator caches"
 	@echo ""
 	@echo "Prerequisite: rootless Podman. Nothing else -- ansible-core,"
-	@echo "ansible-lint, yamllint, shellcheck, and the pinned collections all"
-	@echo "live in the image 'make install' builds."
+	@echo "ansible-lint, yamllint, and shellcheck all live in the image"
+	@echo "'make install' builds."
 
-# Nothing is installed onto the host: the linters, Ansible, and the pinned
-# collections all live in the image. The hook path is set here too, so one
-# command leaves a clone ready to commit against the full gate.
+# Nothing is installed onto the host: the linters and Ansible all live in the
+# image. The hook path is set here too, so one command leaves a clone ready to
+# commit against the full gate.
 install:
 	$(TOOLBOX) --build
 	git config core.hooksPath hooks

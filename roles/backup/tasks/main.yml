@@ -21,13 +21,43 @@
     group: root
     mode: "0700"
 
+- name: Configure backup disk fstab entry
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^[^\s#]+\s+{{ borg_backup_path | regex_escape }}\s+'
+    line: "{{ backup_disk }} {{ borg_backup_path }} ext4 rw,auto,nodev,nosuid,noexec 0 0"
+  register: backup_disk_fstab
+
+- name: Check whether the backup disk is currently mounted
+  ansible.builtin.command:
+    argv:
+      - mountpoint
+      - -q
+      - "{{ borg_backup_path }}"
+  register: backup_disk_mountpoint
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
 - name: Mount Disk for backups
-  ansible.posix.mount:
-    path: "{{ borg_backup_path }}"
-    src: "{{ backup_disk }}"
-    fstype: ext4
-    opts: rw,auto,nodev,nosuid,noexec
-    state: mounted
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/mount
+      - "{{ borg_backup_path }}"
+  when: backup_disk_mountpoint.rc != 0
+  changed_when: true
+
+- name: Remount backup disk after fstab change
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/mount
+      - -o
+      - remount
+      - "{{ borg_backup_path }}"
+  when:
+    - backup_disk_mountpoint.rc == 0
+    - backup_disk_fstab.changed
+  changed_when: true
 
 - name: Init backup repo Script
   ansible.builtin.template:

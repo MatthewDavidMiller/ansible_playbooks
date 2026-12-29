@@ -13,13 +13,51 @@
 
 # Mounted before anything creates a directory inside it: made first, the
 # directory would land on the OS disk under the mount point.
-- name: Mount the data disk
-  ansible.posix.mount:
+- name: Create the data disk mount point directory
+  ansible.builtin.file:
     path: "{{ data_disk_mount_path }}"
-    src: "{{ data_disk }}"
-    fstype: ext4
-    opts: rw,auto
-    state: mounted
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure data disk fstab entry
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^[^\s#]+\s+{{ data_disk_mount_path | regex_escape }}\s+'
+    line: "{{ data_disk }} {{ data_disk_mount_path }} ext4 rw,auto 0 0"
+  register: data_disk_fstab
+
+- name: Check whether the data disk is currently mounted
+  ansible.builtin.command:
+    argv:
+      - mountpoint
+      - -q
+      - "{{ data_disk_mount_path }}"
+  register: data_disk_mountpoint_before
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Mount the data disk
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/mount
+      - "{{ data_disk_mount_path }}"
+  when: data_disk_mountpoint_before.rc != 0
+  changed_when: true
+
+- name: Remount the data disk after fstab change
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/mount
+      - -o
+      - remount
+      - "{{ data_disk_mount_path }}"
+  when:
+    - data_disk_mountpoint_before.rc == 0
+    - data_disk_fstab.changed
+  changed_when: true
 
 - name: Set data disk root ownership
   ansible.builtin.file:

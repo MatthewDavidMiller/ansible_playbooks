@@ -45,9 +45,6 @@
          + ([playbook_runner_image] if playbook_runner_enabled | default(false) | bool else [])
          + ([music_server_image] if music_server_enabled | default(false) | bool else [])
          + ([homedrive_image] if homedrive_enabled | default(false) | bool else []) }}
-  module_defaults:
-    ansible.posix.firewalld:
-      offline: "{{ apply_runtime_changes_on_reboot | bool }}"
   roles:
     - standard_ssh
     - standard_qemu_guest_agent

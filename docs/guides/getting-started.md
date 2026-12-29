@@ -22,13 +22,9 @@ That builds the image and installs the pre-commit hook. See [../testing.md](../t
 
 ---
 
-## Install Required Collections
+## Built-in Modules Only
 
-```bash
-ansible-galaxy collection install -r collections/requirements.yml -p ./collections
-```
-
-The repo's `ansible.cfg` prefers `./collections`, so the control node uses the pinned collection set from `collections/requirements.yml`. It also pins `interpreter_python` to `/usr/bin/python3.12`, the Rocky 10 system Python, so Ansible does not warn about interpreter discovery or switch interpreters if another Python is installed on a managed host.
+The playbooks use only `ansible.builtin` modules and do not require any external Ansible collections. `ansible.cfg` pins `interpreter_python` to `/usr/bin/python3.12`, the Rocky 10 system Python, so Ansible does not warn about interpreter discovery or switch interpreters if another Python is installed on a managed host.
 
 ---
 
@@ -81,7 +77,7 @@ ansible-playbook -i inventory.yml standalone_tasks/generate_ssh_key.yml -e key_n
 New VMs provisioned from the Rocky Linux 10 cloud-init template (VMID 401) need one-time bootstrapping before Ansible can connect as a non-root user.
 
 Run `scripts/setup.py` on the VM (or equivalent manual steps) to:
-- Install `ansible-core`, `openssh-clients`, and the distro-packaged collections used by the maintained playbooks
+- Install `ansible-core` and `openssh-clients`
 - Create the `/ansible_configs` directory
 
 For VM provisioning itself see [guides/proxmox-setup.md](proxmox-setup.md).
