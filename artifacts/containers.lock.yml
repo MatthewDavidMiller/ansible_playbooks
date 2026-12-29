@@ -14,13 +14,13 @@ artifact_locked_images:
     signature_required: false
     notes: Approved via scripts/promote_artifacts.py
   playbook_runner:
-    upstream_ref: ghcr.io/matthewdavidmiller/playbook-runner:0.3.1
-    approved_tag: 0.3.1
+    upstream_ref: ghcr.io/matthewdavidmiller/playbook-runner:0.4.0
+    approved_tag: 0.4.0
     internal_repo: homelab/playbook-runner
     signature_required: false
     first_party: true
     notes: Approved via scripts/promote_artifacts.py
-    approved_digest: sha256:1b63f382b2acc66a9248c0bf9d9db88ebe43f9a569008b90ff22a090b7fb31f8
+    approved_digest: sha256:e3902a503e0cdc051e8392b892efee359a09b7df4a912fbeed751b41ae1ad816
   music_server:
     upstream_ref: ghcr.io/matthewdavidmiller/music-server:0.1.1
     approved_tag: 0.1.1
