@@ -29,6 +29,8 @@ exec /usr/bin/podman run \
 --network={{ playbook_runner_egress_network }}:alias={{ container_dns.aliases.playbook_runner_egress }} \
 --volume {{ playbook_runner_path }}:/var/lib/playbook-runner:Z \
 "${resolv_mount[@]}" \
+--tmpfs /run:rw,noexec,nosuid,nodev,size=1m \
+--mount type=tmpfs,destination=/run/playbook-runner,tmpfs-size=256M,tmpfs-mode=0700,U=true,noexec,nosuid,nodev \
 --secret playbook_runner_master_key,target=/run/secrets/playbook_runner_master_key,uid={{ playbook_runner_uid }},gid={{ playbook_runner_gid }},mode=0400 \
 {% if playbook_runner_admin_password | length > 0 %}
 --secret playbook_runner_admin_password,target=/run/secrets/playbook_runner_admin_password,uid={{ playbook_runner_uid }},gid={{ playbook_runner_gid }},mode=0400 \
@@ -38,7 +40,6 @@ exec /usr/bin/podman run \
 --env PR_TRUSTED_PROXIES={{ route_proxy_traefik_ips.playbook_runner_container_net }} \
 --env PR_KEEP_RUNS={{ playbook_runner_keep_runs }} \
 --read-only \
---mount type=tmpfs,destination=/run/playbook-runner,tmpfs-size=256M,tmpfs-mode=0700,U=true,noexec,nosuid,nodev \
 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
 --memory=512m \
 --memory-swap=512m \

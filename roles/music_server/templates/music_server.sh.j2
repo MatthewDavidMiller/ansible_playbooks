@@ -16,6 +16,7 @@ exec /usr/bin/podman run \
 --volume {{ music_server_library_path | default(music_server_music_path) }}:/music:ro,z \
 --volume {{ music_server_path }}/data:/var/lib/music-server:Z \
 --volume {{ music_server_path }}/cache:/var/cache/music-server:Z \
+--tmpfs /run:rw,noexec,nosuid,nodev,size=1m \
 --secret music_server_master_key,target=/run/secrets/music_server_master_key,uid={{ music_server_uid }},gid={{ music_server_gid }},mode=0400 \
 --secret music_server_users,target=/run/secrets/music_server_users,uid={{ music_server_uid }},gid={{ music_server_gid }},mode=0400 \
 --env MS_TRUSTED_PROXIES={{ route_proxy_traefik_ips.music_server_container_net }} \

@@ -7,7 +7,7 @@ After=network-online.target{% for service_name in container_service_names.split(
 Environment=PODMAN_SYSTEMD_UNIT=%n
 Restart=on-failure
 TimeoutStopSec=70
-ExecStartPre=/usr/bin/podman rm --ignore traefik
+ExecStartPre=/usr/bin/podman rm --ignore -f traefik
 ExecStart=/usr/bin/bash /usr/local/bin/traefik_container.sh
 RestartSec=10
 TimeoutStartSec=300

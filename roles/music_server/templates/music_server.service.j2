@@ -9,7 +9,7 @@ RequiresMountsFor={{ music_server_music_path }}
 Environment=PODMAN_SYSTEMD_UNIT=%n
 Restart=on-failure
 TimeoutStopSec=70
-ExecStartPre=/usr/bin/podman rm --ignore music_server
+ExecStartPre=/usr/bin/podman rm --ignore -f music_server
 ExecStartPre=/usr/bin/bash -c 'for attempt in {1..60}; do [ -d "$1" ] && [ -r "$1" ] && exit 0; sleep 5; done; echo "Timed out waiting for the music path: $1" >&2; exit 1' _ {{ music_server_music_path | quote }}
 ExecStart=/usr/bin/bash /usr/local/bin/music_server.sh
 RestartSec=10

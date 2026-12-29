@@ -10,6 +10,7 @@
     name:
       - podman
       - skopeo
+      - nftables
     state: present
 
 - name: Create podman secret directory
