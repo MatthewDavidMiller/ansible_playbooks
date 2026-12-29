@@ -464,7 +464,10 @@ for a in args:
         else:
             z["services"].append(v)
             json.dump(s, open(p, "w"))
-    elif a.startswith("--remove-service="):
+    elif a.startswith("--remove-service=") or a.startswith("--remove-service-from-zone="):
+        if {str(offline)!r} and a.startswith("--remove-service="):
+            print("usage: see firewall-offline-cmd man page\\nCan't use lokkit options with other options.", file=sys.stderr)
+            sys.exit(2)
         v = a.split("=", 1)[1]
         if v not in z["services"]:
             print(f"Warning: NOT_ENABLED: {{v}}", file=sys.stderr)

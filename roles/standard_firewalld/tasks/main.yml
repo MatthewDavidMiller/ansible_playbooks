@@ -36,6 +36,10 @@
       {{ ['/usr/bin/firewall-offline-cmd']
          if (apply_runtime_changes_on_reboot | default(false) | bool)
          else ['/usr/bin/firewall-cmd', '--permanent'] }}
+    standard_firewalld_remove_service_flag: >-
+      {{ '--remove-service-from-zone='
+         if (apply_runtime_changes_on_reboot | default(false) | bool)
+         else '--remove-service=' }}
 
 - name: Read public zone target
   ansible.builtin.command:
@@ -146,7 +150,7 @@
 
 - name: Disable SSH in default zone
   ansible.builtin.command:
-    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--remove-service=ssh'] }}"
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', standard_firewalld_remove_service_flag ~ 'ssh'] }}"
   register: standard_firewalld_disable_public_ssh
   changed_when: "'NOT_ENABLED' not in standard_firewalld_disable_public_ssh.stderr"
 
@@ -158,19 +162,19 @@
 
 - name: Disable cockpit in default zone
   ansible.builtin.command:
-    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--remove-service=cockpit'] }}"
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', standard_firewalld_remove_service_flag ~ 'cockpit'] }}"
   register: standard_firewalld_disable_cockpit
   changed_when: "'NOT_ENABLED' not in standard_firewalld_disable_cockpit.stderr"
 
 - name: Disable dhcpv6-client in default zone
   ansible.builtin.command:
-    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--remove-service=dhcpv6-client'] }}"
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', standard_firewalld_remove_service_flag ~ 'dhcpv6-client'] }}"
   register: standard_firewalld_disable_dhcpv6
   changed_when: "'NOT_ENABLED' not in standard_firewalld_disable_dhcpv6.stderr"
 
 - name: Disable mdns in default zone
   ansible.builtin.command:
-    argv: "{{ standard_firewalld_cmd + ['--zone=public', '--remove-service=mdns'] }}"
+    argv: "{{ standard_firewalld_cmd + ['--zone=public', standard_firewalld_remove_service_flag ~ 'mdns'] }}"
   register: standard_firewalld_disable_mdns
   changed_when: "'NOT_ENABLED' not in standard_firewalld_disable_mdns.stderr"
 
